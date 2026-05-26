@@ -109,9 +109,9 @@ const initialBranches: Branch[] = [
 ];
 
 const initialUsers: User[] = [
-  { id: 'u1', username: 'sameer', email: 'sameersha2558@gmail.com', role: 'Admin', branchId: 'b1', joinedDate: '2025-01-15' },
-  { id: 'u2', username: 'staff_dxb', email: 'staff@alqwas.ae', role: 'Staff', branchId: 'b1', joinedDate: '2025-03-10' },
-  { id: 'u3', username: 'm_almaktoum', email: 'almaktoum@alqwas.ae', role: 'Admin', branchId: 'b3', joinedDate: '2024-11-20' },
+  { id: 'u1', username: 'sameer', email: 'sameersha2558@gmail.com', role: 'Admin', branchId: 'b1', joinedDate: '2025-01-15', password: 'sameer123' },
+  { id: 'u2', username: 'staff_dxb', email: 'staff@alqwas.ae', role: 'Staff', branchId: 'b1', joinedDate: '2025-03-10', password: 'staff123' },
+  { id: 'u3', username: 'm_almaktoum', email: 'almaktoum@alqwas.ae', role: 'Admin', branchId: 'b3', joinedDate: '2024-11-20', password: 'admin123' },
 ];
 
 const initialProducts: Product[] = [
@@ -293,6 +293,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [deletedRecords, setDeletedRecords] = useState<DeletedRecord[]>([]);
   const [settings, setSettings] = useState<SystemSettings>(initialSettings);
+  const [dbLoaded, setDbLoaded] = useState(false);
 
   // Load from local storage or set initial data
   useEffect(() => {
@@ -363,6 +364,7 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentUser(defaultAdmin);
         localStorage.setItem('aqz_current_user', JSON.stringify(defaultAdmin));
       }
+      setDbLoaded(true);
     } catch (e) {
       console.error('Error reading localStorage', e);
       // Fallback
@@ -378,49 +380,50 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSettings(initialSettings);
       setExpenses(initialExpenses);
       setCurrentUser(initialUsers[0]);
+      setDbLoaded(true);
     }
   }, []);
 
   // Sync state to local storage when state changes
   useEffect(() => {
-    if (users.length > 0) localStorage.setItem('aqz_users', JSON.stringify(users));
-  }, [users]);
+    if (dbLoaded) localStorage.setItem('aqz_users', JSON.stringify(users));
+  }, [users, dbLoaded]);
   useEffect(() => {
-    if (products.length > 0) localStorage.setItem('aqz_products', JSON.stringify(products));
-  }, [products]);
+    if (dbLoaded) localStorage.setItem('aqz_products', JSON.stringify(products));
+  }, [products, dbLoaded]);
   useEffect(() => {
-    if (imeis.length > 0) localStorage.setItem('aqz_imeis', JSON.stringify(imeis));
-  }, [imeis]);
+    if (dbLoaded) localStorage.setItem('aqz_imeis', JSON.stringify(imeis));
+  }, [imeis, dbLoaded]);
   useEffect(() => {
-    if (suppliers.length > 0) localStorage.setItem('aqz_suppliers', JSON.stringify(suppliers));
-  }, [suppliers]);
+    if (dbLoaded) localStorage.setItem('aqz_suppliers', JSON.stringify(suppliers));
+  }, [suppliers, dbLoaded]);
   useEffect(() => {
-    if (customers.length > 0) localStorage.setItem('aqz_customers', JSON.stringify(customers));
-  }, [customers]);
+    if (dbLoaded) localStorage.setItem('aqz_customers', JSON.stringify(customers));
+  }, [customers, dbLoaded]);
   useEffect(() => {
-    if (purchases.length > 0) localStorage.setItem('aqz_purchases', JSON.stringify(purchases));
-  }, [purchases]);
+    if (dbLoaded) localStorage.setItem('aqz_purchases', JSON.stringify(purchases));
+  }, [purchases, dbLoaded]);
   useEffect(() => {
-    if (sales.length > 0) localStorage.setItem('aqz_sales', JSON.stringify(sales));
-  }, [sales]);
+    if (dbLoaded) localStorage.setItem('aqz_sales', JSON.stringify(sales));
+  }, [sales, dbLoaded]);
   useEffect(() => {
-    localStorage.setItem('aqz_returns', JSON.stringify(returns));
-  }, [returns]);
+    if (dbLoaded) localStorage.setItem('aqz_returns', JSON.stringify(returns));
+  }, [returns, dbLoaded]);
   useEffect(() => {
-    if (branches.length > 0) localStorage.setItem('aqz_branches', JSON.stringify(branches));
-  }, [branches]);
+    if (dbLoaded) localStorage.setItem('aqz_branches', JSON.stringify(branches));
+  }, [branches, dbLoaded]);
   useEffect(() => {
-    localStorage.setItem('aqz_logs', JSON.stringify(auditLogs));
-  }, [auditLogs]);
+    if (dbLoaded) localStorage.setItem('aqz_logs', JSON.stringify(auditLogs));
+  }, [auditLogs, dbLoaded]);
   useEffect(() => {
-    localStorage.setItem('aqz_deleted', JSON.stringify(deletedRecords));
-  }, [deletedRecords]);
+    if (dbLoaded) localStorage.setItem('aqz_deleted', JSON.stringify(deletedRecords));
+  }, [deletedRecords, dbLoaded]);
   useEffect(() => {
-    localStorage.setItem('aqz_settings', JSON.stringify(settings));
-  }, [settings]);
+    if (dbLoaded) localStorage.setItem('aqz_settings', JSON.stringify(settings));
+  }, [settings, dbLoaded]);
   useEffect(() => {
-    localStorage.setItem('aqz_expenses', JSON.stringify(expenses));
-  }, [expenses]);
+    if (dbLoaded) localStorage.setItem('aqz_expenses', JSON.stringify(expenses));
+  }, [expenses, dbLoaded]);
 
   const handleSetCurrentUser = (user: User | null) => {
     setCurrentUser(user);
@@ -514,9 +517,17 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // PRODUCT CRUD
   const addProduct = (pData: Omit<Product, 'id'>) => {
+    let nextIdNum = 1;
+    if (products.length > 0) {
+      const nums = products.map((p) => {
+        const match = p.id.match(/\d+$/);
+        return match ? parseInt(match[0], 10) : 0;
+      });
+      nextIdNum = Math.max(...nums, 0) + 1;
+    }
     const newProd: Product = {
       ...pData,
-      id: `SKU-${pData.brand.toUpperCase().substr(0, 3)}-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `SKU-${pData.brand.toUpperCase().substr(0, 3)}-${String(nextIdNum).padStart(4, '0')}`,
     };
     setProducts((prev) => [...prev, newProd]);
     logActivity('products', 'Create', `Registered product SKU: ${newProd.id} (${newProd.name})`);
@@ -696,7 +707,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // PURCHASES
   const addPurchase = (purData: Omit<Purchase, 'id' | 'invoiceNo' | 'date'>) => {
-    const invoiceNo = `PUR-2026-${String(purchases.length + 1001).padStart(4, '0')}`;
+    let nextNum = 1;
+    if (purchases.length > 0) {
+      const nums = purchases.map((p) => {
+        const match = p.invoiceNo.match(/\d+$/);
+        return match ? parseInt(match[0], 10) : 0;
+      });
+      nextNum = Math.max(...nums, 0) + 1;
+    }
+    const invoiceNo = `PUR-2026-${String(nextNum).padStart(4, '0')}`;
     const newPurchase: Purchase = {
       ...purData,
       id: `pur_${Date.now()}`,
@@ -818,7 +837,15 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // SALES MODULE
   const addSale = (saleData: Omit<Sale, 'id' | 'invoiceNo' | 'date' | 'salesPerson'>) => {
-    const invoiceNo = `AQZ-SL-${String(sales.length + 10003).padStart(5, '0')}`;
+    let nextNum = 1;
+    if (sales.length > 0) {
+      const nums = sales.map((s) => {
+        const match = s.invoiceNo.match(/\d+$/);
+        return match ? parseInt(match[0], 10) : 0;
+      });
+      nextNum = Math.max(...nums, 0) + 1;
+    }
+    const invoiceNo = `AQZ-SL-${String(nextNum).padStart(5, '0')}`;
     const newSale: Sale = {
       ...saleData,
       id: `sal_${Date.now()}`,
@@ -1137,22 +1164,22 @@ export const ERPProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('aqz_settings');
     localStorage.removeItem('aqz_expenses');
 
-    setUsers(initialUsers);
-    setProducts(initialProducts);
-    setImeis(initialIMEIs);
-    setSuppliers(initialSuppliers);
-    setCustomers(initialCustomers);
-    setPurchases(initialPurchases);
-    setSales(initialSales);
+    setUsers(initialUsers.filter(u => u.username === 'sameer'));
+    setProducts([]);
+    setImeis([]);
+    setSuppliers([]);
+    setCustomers([]);
+    setPurchases([]);
+    setSales([]);
     setReturns([]);
     setBranches(initialBranches);
-    setExpenses(initialExpenses);
+    setExpenses([]);
     setAuditLogs([]);
     setDeletedRecords([]);
     setSettings(initialSettings);
     setCurrentUser(initialUsers.find((u) => u.username === 'sameer') || initialUsers[0]);
 
-    logActivity('settings', 'Restore', 'Database reset to factory showroom defaults.');
+    logActivity('settings', 'Restore', 'Database reset to empty zero states.');
   };
 
   return (

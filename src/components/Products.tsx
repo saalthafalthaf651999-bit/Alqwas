@@ -7,6 +7,7 @@ import React, { useState, useMemo } from 'react';
 import { useERP } from '../context/ERPContext';
 import { Product, BrandType, CategoryType } from '../types';
 import { Search, Plus, Edit2, Trash2, X, Check, Barcode } from 'lucide-react';
+import { InvoicePDF } from './InvoicePDF';
 
 export const Products: React.FC = () => {
   const { 
@@ -15,7 +16,12 @@ export const Products: React.FC = () => {
     updateProduct, 
     deleteProduct, 
     currentUser, 
-    imeis 
+    imeis,
+    sales,
+    customers,
+    branches,
+    suppliers,
+    settings
   } = useERP();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,6 +44,15 @@ export const Products: React.FC = () => {
 
   // Barcode visualization modal state
   const [viewedBarcodeProduct, setViewedBarcodeProduct] = useState<Product | null>(null);
+
+  // Stock lookup and print PDF states
+  const [viewingStockProduct, setViewingStockProduct] = useState<Product | null>(null);
+  const [activePrintSale, setActivePrintSale] = useState<any | null>(null);
+
+  const productIMEIs = useMemo(() => {
+    if (!viewingStockProduct) return [];
+    return imeis.filter((i) => i.productId === viewingStockProduct.id);
+  }, [imeis, viewingStockProduct]);
 
   const brandsList: BrandType[] = [
     'Apple', 'Samsung', 'Vivo', 'Oppo', 'Realme', 'iQOO', 'Xiaomi', 'OnePlus', 'Honor', 'Nokia'
@@ -134,6 +149,27 @@ export const Products: React.FC = () => {
       deleteProduct(id);
     }
   };
+
+  if (activePrintSale) {
+    const customerObject = customers.find(c => c.id === activePrintSale.customerId) || {
+      id: 'guest',
+      name: 'Walk-In Guest Ledger',
+      mobile: '+971 50 000 0000',
+      type: 'Retail',
+      pendingAmount: 0
+    };
+    const branchObject = branches.find(b => b.id === activePrintSale.branchId) || branches[0];
+
+    return (
+      <InvoicePDF
+        sale={activePrintSale}
+        customer={customerObject as any}
+        branch={branchObject}
+        settings={settings}
+        onBack={() => setActivePrintSale(null)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -251,9 +287,19 @@ export const Products: React.FC = () => {
 
               {/* Actions & Inventory Status Counter */}
               <div className="mt-4 flex justify-between items-center bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/40">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                  matchingStockCount === 0 ? 'bg-red-600/10 text-red-500 border border-red-500/20' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                }`}>
+                <span 
+                  onClick={() => {
+                    if (matchingStockCount > 0) {
+                      setViewingStockProduct(p);
+                    }
+                  }}
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded select-none ${
+                    matchingStockCount === 0 
+                      ? 'bg-red-600/10 text-red-500 border border-red-500/20' 
+                      : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/25 cursor-pointer hover:underline transition-all duration-200'
+                  }`}
+                  title={matchingStockCount > 0 ? 'Click to view specific IMEI stock list' : 'Out of stock'}
+                >
                   {matchingStockCount === 0 ? 'Out of stock' : `${matchingStockCount} Device stocked(s)`}
                 </span>
 
@@ -460,6 +506,86 @@ export const Products: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW STOCK DETAIL MODAL */}
+      {viewingStockProduct && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-900 border border-slate-800 max-w-2xl w-full p-6 rounded-2xl relative shadow-[0_0_50px_rgba(0,0,0,0.8)] align-middle">
+            <button
+              onClick={() => setViewingStockProduct(null)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white transition p-1 hover:bg-slate-800 rounded-lg"
+            >
+              <X size={18} />
+            </button>
+            <div className="space-y-4">
+              <div className="border-b border-slate-800 pb-3">
+                <span className="text-[10px] font-mono tracking-widest text-[#ef4444] uppercase font-black">
+                  {viewingStockProduct.brand} • {viewingStockProduct.category}
+                </span>
+                <h3 className="text-lg font-black text-white mt-1">{viewingStockProduct.name}</h3>
+                <p className="text-xs text-slate-400 mt-0.5">Spec: {viewingStockProduct.ramRom} | Color: {viewingStockProduct.color}</p>
+              </div>
+
+              <div className="max-h-[350px] overflow-y-auto space-y-3.5 pr-2">
+                {productIMEIs.length === 0 ? (
+                  <p className="text-xs text-slate-500 italic py-8 text-center">No active units registered for this model.</p>
+                ) : (
+                  productIMEIs.map((i) => {
+                    const linkedSale = i.status === 'Sold' ? sales.find((s) => s.items.some((item) => item.imei === i.imei)) : null;
+                    const bName = branches.find((b) => b.id === i.branchId)?.name || 'Main Showroom';
+                    const sName = suppliers.find((s) => s.id === i.supplierId)?.name || 'Direct Import';
+                    return (
+                      <div key={i.imei} className="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-white tracking-wider select-all text-sm bg-slate-900 px-2 py-0.5 rounded border border-slate-800">{i.imei}</span>
+                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${
+                              i.status === 'In Stock'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : i.status === 'Sold'
+                                ? 'bg-red-500/10 text-red-400 border border-red-500/20'
+                                : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+                            }`}>
+                              {i.status}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 space-y-1 pt-1.5">
+                            <p><span className="text-slate-500 uppercase font-bold text-[9px] tracking-wider">Branch/Outlet:</span> {bName}</p>
+                            <p><span className="text-slate-500 uppercase font-bold text-[9px] tracking-wider">Supplier Source:</span> {sName}</p>
+                            <p><span className="text-slate-500 uppercase font-bold text-[9px] tracking-wider">Date Tracked:</span> {new Date(i.createdAt).toLocaleString()}</p>
+                          </div>
+                        </div>
+
+                        {i.status === 'Sold' && linkedSale ? (
+                          <button
+                            onClick={() => {
+                              setViewingStockProduct(null);
+                              setActivePrintSale(linkedSale);
+                            }}
+                            className="bg-red-600 hover:bg-red-500 text-white font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-all text-[11px] self-start sm:self-center uppercase flex items-center gap-1 cursor-pointer"
+                          >
+                            <Barcode size={13} />
+                            <span>Invoice / PDF</span>
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setViewingStockProduct(null)}
+                  className="px-4 py-2 border border-slate-800 text-slate-400 text-xs font-bold rounded-xl hover:border-slate-700 transition"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

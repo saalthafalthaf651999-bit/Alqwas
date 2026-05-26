@@ -134,6 +134,7 @@ export interface User {
   role: 'Admin' | 'Staff';
   branchId: string;
   joinedDate: string;
+  password?: string;
 }
 
 export interface AuditLog {

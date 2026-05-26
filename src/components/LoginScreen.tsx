@@ -32,7 +32,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     setErrorCode(null);
     
     // Check in context users
-    // For demo/bypass ease, let's accept correct usernames/emails
     const foundUser = users.find(
       (u) => 
         u.username.toLowerCase() === username.trim().toLowerCase() ||
@@ -40,23 +39,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     );
 
     if (foundUser) {
-      setCurrentUser(foundUser);
-      onLoginSuccess();
+      const dbPassword = foundUser.password || (foundUser.role === 'Admin' ? 'sameer123' : 'staff123');
+      if (dbPassword === password.trim()) {
+        setCurrentUser(foundUser);
+        onLoginSuccess();
+      } else {
+        setErrorCode('Incorrect security PIN/password. Please try again or use recovery.');
+      }
     } else {
-      // If user typed custom stuff, let's allow them custom access for the ERP demo standard, OR show error
-      if (username.trim().toLowerCase() === 'admin' || username.trim().toLowerCase() === 'sameer') {
-        const adminUser = users.find((u) => u.role === 'Admin') || null;
-        setCurrentUser(adminUser);
-        onLoginSuccess();
-        return;
-      }
-      if (username.trim().toLowerCase() === 'staff') {
-        const staffUser = users.find((u) => u.role === 'Staff') || null;
-        setCurrentUser(staffUser);
-        onLoginSuccess();
-        return;
-      }
-      setErrorCode('Invalid credentials. Use provided shortcuts for rapid demo load.');
+      setErrorCode('Invalid username or email identifier.');
     }
   };
 
@@ -112,7 +103,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           <Landmark size={12} className="text-red-500 animate-pulse" />
           <span>AL QWAS AL ZAHABAI • PREMIUM SHOWROOM ERP</span>
         </div>
-        <h1 className="text-3xl font-black tracking-tight text-white uppercase bg-gradient-to-b from-white via-slate-200 to-slate-400">
+        <h1 className="text-3xl font-black tracking-tight text-white uppercase bg-transparent">
           CYBER SHOWROOM PORTAL
         </h1>
         <p className="text-xs text-white/50 font-medium">
@@ -340,32 +331,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         </div>
       </div>
 
-      {/* Instant Demo Role Toggler/Shortcut panel */}
-      <div className="mt-8 max-w-md w-full relative z-10 text-center bg-white/5 p-5 rounded-2xl border border-white/10 backdrop-blur-md">
-        <h4 className="text-[10px] font-extrabold uppercase tracking-widest text-red-400 mb-3 flex items-center justify-center gap-1">
-          <Key size={12} />
-          <span>Rapid Terminal Bypass (Demo Access)</span>
-        </h4>
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => handleQuickLogin('Admin')}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 bg-red-950/20 border border-red-500/20 rounded-xl text-xs font-bold text-red-400 hover:bg-red-950/40 hover:border-red-500/40 hover:text-red-300 transition-all cursor-pointer shadow-[0_0_15px_rgba(239,68,68,0.02)]"
-          >
-            <span>CEO ADMIN BYPASS</span>
-            <span className="text-[9px] bg-red-600 text-white px-1 py-0.2 rounded font-mono font-medium">FULL</span>
-          </button>
-          <button
-            onClick={() => handleQuickLogin('Staff')}
-            className="flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-950/20 border border-blue-500/20 rounded-xl text-xs font-bold text-blue-400 hover:bg-blue-950/40 hover:border-blue-500/40 hover:text-blue-300 transition-all cursor-pointer"
-          >
-            <span>FLOOR STAFF BYPASS</span>
-            <span className="text-[9px] bg-blue-600 text-white px-1 py-0.2 rounded font-mono font-medium">VIEW</span>
-          </button>
-        </div>
-        <p className="text-[10px] text-white/40 mt-3 font-semibold">
-          Credentials: Username/Email: <span className="font-mono text-white/75">sameer</span> (Admin) or <span className="font-mono text-white/75">staff_dxb</span> (Staff).
-        </p>
-      </div>
 
       <div className="mt-8 text-[10px] text-[#475569] font-bold select-none uppercase tracking-widest text-center">
         AL QWAS AL ZAHABAI ERP v4.0.5 • DUBAI SHOWROOM CODES SECURED • LICENSE: ACTIVE
